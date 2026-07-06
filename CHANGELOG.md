@@ -3,6 +3,33 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0](https://github.com/stenic/jpipe/compare/v1.5.0...v2.0.0) (2026-07-06)
+
+
+### Bug Fixes
+
+* distinguish findings from operational scan errors and harden dedup keys ([0466833](https://github.com/stenic/jpipe/commit/04668337d8c2ce9f3327dd0242f81d3e27f541ee))
+* keep [skip ci] runs green instead of aborting ([044566b](https://github.com/stenic/jpipe/commit/044566b5328ccd729a388779e27eb062df0cbcac))
+* never block the build on a trivy operational error ([9b1858c](https://github.com/stenic/jpipe/commit/9b1858cf108502561822d9dfe519533efc5ee0e4))
+* quote the image reference passed to docker inspect ([4ff26d4](https://github.com/stenic/jpipe/commit/4ff26d4700c2d1077e95e25ab99fa61e769d6c0b))
+* scope duplicate detection to the scan config and re-signal failed gates ([6ec7d7c](https://github.com/stenic/jpipe/commit/6ec7d7c91587405cbfef8eeb803089edb5da61cf))
+
+
+### Features
+
+* cache the trivy db and skip duplicate image scans ([94c4cd9](https://github.com/stenic/jpipe/commit/94c4cd97b6247ce46cd07b168c9d6523179a3cd6))
+
+
+### BREAKING CHANGES
+
+* with allowFailure: true, a trivy operational error
+(image pull failure, cache DB lock — any non-zero exit other than the
+findings code) now fails the build instead of being swallowed as an
+UNSTABLE stage. allowFailure only tolerates vulnerability findings; a
+scan that never ran can no longer pass a gate. Pipelines that relied on
+allowFailure to ride out transient scan errors will now fail loudly and
+should retry instead.
+
 # [1.5.0](https://github.com/stenic/jpipe/compare/v1.4.5...v1.5.0) (2026-06-11)
 
 
