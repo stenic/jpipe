@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.1](https://github.com/stenic/jpipe/compare/v2.0.0...v2.0.1) (2026-07-08)
+
+
+### Bug Fixes
+
+* hash marker filename when it exceeds Linux's 255-byte limit ([6a0b968](https://github.com/stenic/jpipe/commit/6a0b96848fb3abe644f8d98fe34e64b8abd39c17))
+
 # [2.0.0](https://github.com/stenic/jpipe/compare/v1.5.0...v2.0.0) (2026-07-06)
 
 
