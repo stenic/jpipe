@@ -209,7 +209,17 @@ class TrivyPlugin extends Plugin {
         String configDigest = java.security.MessageDigest.getInstance('SHA-256')
             .digest(config.getBytes('UTF-8')).encodeHex().toString().take(16)
         String marker = ".trivy-scanned-${buildTag}-${event.version}-${imageId}-${configDigest}"
-        return marker.replaceAll(/[^A-Za-z0-9._-]/, '_')
+        marker = marker.replaceAll(/[^A-Za-z0-9._-]/, '_')
+        // Linux limits filenames to 255 bytes. Long Renovate branch names that
+        // embed registry hostnames (e.g. ECR URLs) can push the marker past
+        // that limit. Hash the full marker when it would overflow; the SHA-256
+        // digest preserves uniqueness without any length constraint.
+        if (marker.length() > 255) {
+            String overflow = java.security.MessageDigest.getInstance('SHA-256')
+                .digest(marker.getBytes('UTF-8')).encodeHex().toString()
+            marker = ".trivy-scanned-${overflow}"
+        }
+        return marker
     }
 
     private void publishReport(Event event, String imgName, String reportDir) {
