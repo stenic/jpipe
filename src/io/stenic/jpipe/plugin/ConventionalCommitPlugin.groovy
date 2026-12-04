@@ -1,6 +1,7 @@
 package io.stenic.jpipe.plugin
 
 import io.stenic.jpipe.event.Event
+import io.stenic.jpipe.event.PipelineHalted
 
 class ConventionalCommitPlugin extends Plugin {
 
@@ -27,9 +28,51 @@ class ConventionalCommitPlugin extends Plugin {
                 [{ event -> this.doResolveVersion(event) }, 20],
             ],
             "${Event.PUBLISH}": [
+                // Before any plugin pushes an artifact under event.version.
+                [{ event -> this.doCheckBranchHead(event) }, -100],
                 [{ event -> this.doPublish(event) }, 0],
             ],
         ]
+    }
+
+    // The version is resolved in Prepare, but semantic-release only tags it in
+    // Publish. If the branch moved in between, semantic-release refuses to
+    // release ("local branch is behind the remote one"), so the version is never
+    // tagged and the build for the newer commit resolves the same version again.
+    // Publishing anyway would push artifacts under a version that is never
+    // released, and that the next build overwrites with different content.
+    // Stop before Publish instead; the newer commit's build releases this one too.
+    //
+    // Mirrors semantic-release's own check: the branch is up to date when its
+    // remote head is in the local history. Our own release commit
+    // (chore(release) [skip ci]) is pushed later in Publish, so it never trips this.
+    public void doCheckBranchHead(Event event) {
+        if (!this.useSemanticRelease) {
+            return
+        }
+
+        def script = event.script
+        String branch = event.env.BRANCH_NAME
+        String remoteHead = ''
+        this.withGitRemote(script, event.env) { remote ->
+            String out = script.sh(
+                script: "git ls-remote ${remote} refs/heads/${branch}",
+                returnStdout: true
+            ).trim()
+            remoteHead = out ? out.split(/\s+/)[0] : ''
+        }
+
+        if (remoteHead == '') {
+            return
+        }
+
+        Boolean inHistory = script.sh(
+            script: "git merge-base --is-ancestor ${remoteHead} HEAD",
+            returnStatus: true
+        ) == 0
+        if (!inHistory) {
+            this.halt(script, "${branch} moved to ${remoteHead.substring(0, 7)}, ${event.version} is released by the newer build")
+        }
     }
 
     public void doResolveVersion(Event event) {
@@ -136,10 +179,27 @@ class ConventionalCommitPlugin extends Plugin {
                 }
             }
 
+            // semantic-release exits 0 when it declines to release (e.g. the
+            // branch moved after doCheckBranchHead). Without the tag the version
+            // is not released, so do not let Deploy roll it out.
+            if (!this.tagExists(script, version)) {
+                this.halt(script, "semantic-release did not tag ${version}")
+            }
+
             return true
         }
 
         script.sh "git tag ${version}"
+        this.withGitRemote(script, env) { remote ->
+            script.sh "git push ${remote} ${version}"
+        }
+
+        return true
+    }
+
+    // Runs body with credentials for the build's git remote, passing the remote
+    // to use: the https URL with the credentials in it, or 'origin' over ssh.
+    private void withGitRemote(script, env, Closure body) {
         def gitUrl = script.scm.getUserRemoteConfigs()[0].getUrl()
         def credentialsId = script.scm.getUserRemoteConfigs()[0].getCredentialsId()
         if (gitUrl.startsWith('https')) {
@@ -148,16 +208,20 @@ class ConventionalCommitPlugin extends Plugin {
                 usernameVariable: 'GIT_USERNAME',
                 passwordVariable: 'GIT_PASSWORD'
             )]) {
-                def gitUrlWithCreds = gitUrl.replaceFirst(/https:\/\//, "https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@")
-                script.sh "git push ${gitUrlWithCreds} ${version}"
+                body(gitUrl.replaceFirst(/https:\/\//, "https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@"))
             }
         } else {
             script.sshagent(credentials: [credentialsId]) {
-                script.sh "git push origin ${version}"
+                body('origin')
             }
         }
+    }
 
-        return true
+    // Stops the pipeline without failing it: Build and Test passed, there is
+    // just nothing to publish. Pipeline.run() skips the remaining stages.
+    private void halt(script, String reason) {
+        script.currentBuild.description = "Not published: ${reason}"
+        throw new PipelineHalted(reason)
     }
 
 }
