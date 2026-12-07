@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.0.2](https://github.com/stenic/jpipe/compare/v2.0.1...v2.0.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* do not publish a version the branch moved past ([4bdf1ca](https://github.com/stenic/jpipe/commit/4bdf1ca7db4ab6897185e3483bac892aa4c229a7))
+
 ## [2.0.1](https://github.com/stenic/jpipe/compare/v2.0.0...v2.0.1) (2026-07-08)
 
 
