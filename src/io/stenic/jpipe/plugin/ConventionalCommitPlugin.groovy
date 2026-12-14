@@ -42,6 +42,8 @@ class ConventionalCommitPlugin extends Plugin {
     // Publishing anyway would push artifacts under a version that is never
     // released, and that the next build overwrites with different content.
     // Stop before Publish instead; the newer commit's build releases this one too.
+    // SkipCommitPlugin builds that commit even when it is [skip ci], as long as
+    // unreleased commits sit below it.
     //
     // Mirrors semantic-release's own check: the branch is up to date when its
     // remote head is in the local history. Our own release commit

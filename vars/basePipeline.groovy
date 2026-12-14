@@ -13,7 +13,10 @@ def call(Map config = [:]) {
         pipeline.addPlugins(config.get('plugins', [
             new CleanDirPlugin(),
             new CheckoutPlugin(),
-            new SkipCommitPlugin(),
+            new SkipCommitPlugin([
+                releaseBranches: config.get('releaseBranches', 'main'),
+                prereleaseBranches: config.get('prereleaseBranches', 'develop'),
+            ]),
             new ConventionalCommitPlugin([
                 releaseBranches: config.get('releaseBranches', 'main'),
                 prereleaseBranches: config.get('prereleaseBranches', 'develop'),
