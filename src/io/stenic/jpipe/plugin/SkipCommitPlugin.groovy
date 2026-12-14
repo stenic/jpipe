@@ -4,6 +4,15 @@ import io.stenic.jpipe.event.Event
 import io.stenic.jpipe.event.PipelineHalted
 
 class SkipCommitPlugin extends Plugin {
+
+    private List releaseBranches
+
+    // releaseBranches and prereleaseBranches match ConventionalCommitPlugin's.
+    SkipCommitPlugin(Map config = [:]) {
+        this.releaseBranches = config.get('releaseBranches', 'master,main').tokenize(',') +
+            config.get('prereleaseBranches', 'develop').tokenize(',')
+    }
+
     public Map getSubscribedEvents() {
         return [
             "${Event.PREPARE}": [
@@ -21,6 +30,10 @@ class SkipCommitPlugin extends Plugin {
             // Check if the build was started by a user.
             if (event.script.currentBuild.rawBuild.getCause(hudson.model.Cause$UserIdCause) != null) {
                 event.script.println = 'Triggered by user, ignoring [skip ci]'
+                return true
+            }
+            if (this.hasUnreleasedCommits(event)) {
+                event.script.echo 'Unreleased commits below this [skip ci] commit, building to release them'
                 return true
             }
             event.script.currentBuild.description = 'Skipped by [skip ci]'
@@ -48,5 +61,28 @@ class SkipCommitPlugin extends Plugin {
         }
 
         return true
+    }
+
+    // On a release branch, a build that halts because the branch moved leaves
+    // the release to the newer commit's build (ConventionalCommitPlugin). When
+    // that commit is [skip ci], skipping it would leave the older commits
+    // unreleased, so build it whenever a commit since the last release tag is
+    // not [skip ci]. Our own release commit carries the tag, so it still skips.
+    private Boolean hasUnreleasedCommits(Event event) {
+        if (!this.releaseBranches.contains(event.env?.BRANCH_NAME)) {
+            return false
+        }
+
+        String lastTag = event.script.sh(
+            script: "git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true",
+            returnStdout: true
+        ).trim()
+        String range = lastTag ? "${lastTag}..HEAD" : 'HEAD'
+        String unreleased = event.script.sh(
+            script: "git log --format=%H -E --invert-grep --grep='\\[(skip ci|ci skip)\\]' ${range}",
+            returnStdout: true
+        ).trim()
+
+        return unreleased != ''
     }
 }

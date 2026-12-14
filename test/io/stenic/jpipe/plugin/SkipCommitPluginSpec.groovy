@@ -130,6 +130,87 @@ class SkipCommitPluginSpec extends Specification {
             assert reasons == ['Skipped by [skip ci]']
     }
 
+    // Event on a branch whose git answers the release checks: lastTag is what
+    // `git describe` finds ('' = no release tag), unreleased what the
+    // `git log --invert-grep` listing of non-[skip ci] commits prints.
+    def newBranchEvent(FakeBuild build, String branch, String commitMsg, String lastTag, String unreleased) {
+        def event = newEvent(build, commitMsg)
+        def commands = []
+        event.env = [BRANCH_NAME: branch]
+        event.data.commands = commands
+        event.script.echo = { msg -> }
+        event.script.sh = { args ->
+            String cmd = args instanceof Map ? args.script : args
+            commands << cmd
+            if (cmd.startsWith('git describe')) {
+                return lastTag
+            }
+            if (cmd.startsWith('git log --format=%H')) {
+                return unreleased
+            }
+            return commitMsg
+        }
+        return event
+    }
+
+    def "[SkipCommitPlugin] builds a [skip ci] commit on a release branch with unreleased commits below it"() {
+        given:
+            def plugin = new SkipCommitPlugin()
+            def build = new FakeBuild()
+            def event = newBranchEvent(build, 'main', 'docs: readme [skip ci]', 'v3.8.2', 'f88d4f1')
+
+        expect:
+            assert plugin.doSkipCommit(event) == true
+            assert build.description == null
+            assert event.data.commands.contains("git log --format=%H -E --invert-grep --grep='\\[(skip ci|ci skip)\\]' v3.8.2..HEAD")
+    }
+
+    def "[SkipCommitPlugin] skips a [skip ci] commit on a release branch when everything since the last release is [skip ci]"() {
+        given:
+            def plugin = new SkipCommitPlugin()
+            def event = newBranchEvent(new FakeBuild(), 'main', 'chore(release): 3.8.3 [skip ci]', 'v3.8.3', '')
+
+        when:
+            plugin.doSkipCommit(event)
+
+        then:
+            thrown(PipelineHalted)
+    }
+
+    def "[SkipCommitPlugin] builds a [skip ci] commit on a release branch without a release tag"() {
+        given:
+            def plugin = new SkipCommitPlugin()
+            def event = newBranchEvent(new FakeBuild(), 'main', 'docs: readme [skip ci]', '', 'abc1234')
+
+        expect:
+            assert plugin.doSkipCommit(event) == true
+            assert event.data.commands.contains("git log --format=%H -E --invert-grep --grep='\\[(skip ci|ci skip)\\]' HEAD")
+    }
+
+    def "[SkipCommitPlugin] skips a [skip ci] commit on other branches regardless of unreleased commits"() {
+        given:
+            def plugin = new SkipCommitPlugin()
+            def event = newBranchEvent(new FakeBuild(), 'feature/x', 'docs: readme [skip ci]', 'v3.8.2', 'f88d4f1')
+
+        when:
+            plugin.doSkipCommit(event)
+
+        then:
+            thrown(PipelineHalted)
+            assert !event.data.commands.any { it.startsWith('git describe') }
+    }
+
+    def "[SkipCommitPlugin] uses the configured release branches"() {
+        given:
+            def plugin = new SkipCommitPlugin([releaseBranches: 'trunk', prereleaseBranches: 'next'])
+
+        expect:
+            assert plugin.doSkipCommit(newBranchEvent(new FakeBuild(), branch, 'docs [skip ci]', 'v1.0.0', 'abc1234')) == true
+
+        where:
+            branch << ['trunk', 'next']
+    }
+
     def "[SkipCommitPlugin] does not skip when triggered by a user"() {
         given:
             def plugin = new SkipCommitPlugin()
