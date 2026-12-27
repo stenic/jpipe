@@ -6,6 +6,7 @@ import java.lang.Exception
 class SonarQubePlugin extends Plugin {
 
     private String credentialsId;
+    private String installationName;
     private String projectKey;
     private Boolean allowFailure;
     private String dockerImage;
@@ -15,6 +16,7 @@ class SonarQubePlugin extends Plugin {
 
     SonarQubePlugin(Map opts = [:]) {
         this.credentialsId = opts.get('credentialId', 'sonarqube-token');
+        this.installationName = opts.get('installationName');
         this.projectKey = opts.get('projectKey');
         this.allowFailure = opts.get('allowFailure', true);
         this.dockerImage = opts.get('dockerImage', 'sonarsource/sonar-scanner-cli:latest');
@@ -32,9 +34,13 @@ class SonarQubePlugin extends Plugin {
     }
 
     public void doSonarScan(Event event) {
+        Map sonarEnv = [credentialsId: this.credentialsId];
+        if (this.installationName) {
+            sonarEnv.installationName = this.installationName;
+        }
         try {
             event.script.docker.image(this.dockerImage).inside(this.dockerArguments.join(' ')) {
-                event.script.withSonarQubeEnv(credentialsId: this.credentialsId) {
+                event.script.withSonarQubeEnv(sonarEnv) {
                     event.script.sh "${this.command} -Dsonar.projectKey=${this.projectKey} -Dsonar.projectVersion=${event.version} ${this.extraArguments.join(' ')}"
                 }
                 try {
