@@ -16,7 +16,7 @@ class SonarQubePlugin extends Plugin {
     SonarQubePlugin(Map opts = [:]) {
         this.credentialsId = opts.get('credentialId', 'sonarqube-token');
         this.projectKey = opts.get('projectKey');
-        this.allowFailure = opts.get('allowFailure', true);
+        this.allowFailure = opts.get('allowFailure', false);
         this.dockerImage = opts.get('dockerImage', 'sonarsource/sonar-scanner-cli:latest');
         this.command = opts.get('command', 'sonar-scanner');
         this.extraArguments = opts.get('extraArguments', []);
@@ -42,7 +42,7 @@ class SonarQubePlugin extends Plugin {
                 } catch (Exception e) {}
             }
         } catch (Exception e) {
-            if (this.allowFailure) {
+            if (!this.allowFailure) {
                 throw e;
             }
         }
