@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.1.0](https://github.com/stenic/jpipe/compare/v2.0.2...v2.1.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* build a [skip ci] commit with unreleased commits below it ([6706b9e](https://github.com/stenic/jpipe/commit/6706b9e219e5d05c8f8463aad8a606cdf5d1d9aa))
+
+
+### Features
+
+* **sonarqube:** support selecting the SonarQube installation ([11f1698](https://github.com/stenic/jpipe/commit/11f169886ef9df804db3ea6b04e3437e4b33965f))
+
 ## [2.0.2](https://github.com/stenic/jpipe/compare/v2.0.1...v2.0.2) (2026-12-07)
 
 
