@@ -47,12 +47,14 @@ class CDInfraAsCodePlugin extends Plugin {
 
         if (this.hasPlugin('lockable-resources')) {
             event.script.lock("infrarepo-${this.repository}") {
-                return this.doCommit(event)
+                this.doCommit(event)
             }
+        } else {
+            this.doCommit(event)
         }
 
-        return this.doCommit(event)
-}
+        return true
+    }
 
     private Boolean doCommit(Event event) {
         event.script.dir("${System.currentTimeMillis()}") {
@@ -89,7 +91,7 @@ class CDInfraAsCodePlugin extends Plugin {
         }
     }
 
-    private Boolean hasPlugin(String pluginName) {
+    protected Boolean hasPlugin(String pluginName) {
         try {
             return jenkins.model.Jenkins.instance.getPluginManager().getPlugin(pluginName) != null
         } catch (RejectedAccessException e) {
