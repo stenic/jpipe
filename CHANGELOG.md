@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file. See
 [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.0.0](https://github.com/stenic/jpipe/compare/v2.1.0...v3.0.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* **sonarqube:** make allowFailure tolerate scan errors instead of rethrowing ([b8cef01](https://github.com/stenic/jpipe/commit/b8cef01017561ea97e5230e84457b950cc3be770))
+
+
+### BREAKING CHANGES
+
+* **sonarqube:** the effect of an explicit allowFailure on SonarQubePlugin
+is reversed. allowFailure: true now tolerates scan errors and
+allowFailure: false now fails the build. To keep the current behaviour,
+swap the value: replace true with false (or remove the option), and
+replace false with true. Pipelines that do not set it are unaffected.
+
 # [2.1.0](https://github.com/stenic/jpipe/compare/v2.0.2...v2.1.0) (2026-12-27)
 
 
